@@ -97,6 +97,12 @@
   :init
   ;; set-language-environment はコーディング優先度をリセットするため先に呼ぶ
   (set-language-environment 'Japanese)
+  ;; Japanese 環境では曖昧幅の記号を幅2と数えるが、Mplus 1 code は … — ― を
+  ;; 半角で描く。数えた幅と見た目が食い違うと、dirvish の右寄せの列などが
+  ;; 行ごとにずれるので、この3文字だけ幅1と数えさせる。
+  ;; set-language-environment が char-width-table を作り直すので、その後に置く。
+  (dolist (c '(?… ?— ?―))
+    (set-char-table-range char-width-table c 1))
   (prefer-coding-system 'utf-8)
   (set-file-name-coding-system 'utf-8)
   (setenv "LANG" "ja_JP.UTF-8")
