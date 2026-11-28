@@ -1164,6 +1164,7 @@ ef・au など modus 派生のテーマならその配色の bg-magenta-subtle �
           (skk-search-kakutei-jisyo-file skk-kakutei-jisyo 10000 t)
           (skk-search-jisyo-file skk-initial-search-jisyo 10000 t)
           (skk-search-server skk-aux-large-jisyo 10000)
+          (skk-search-jisyo-file (expand-file-name "SKK-JISYO.neko" skk-user-directory) 10000) ; 『猫』の人名
 	  (skk-lookup-search)
           ))
 
