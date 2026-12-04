@@ -91,6 +91,8 @@
   (undo-limit 67108864)
   (undo-strong-limit 100663296)
   (undo-outer-limit 1006632960)
+  ;; 置換後の文字列を入力している間、一致箇所を置換前後の並びで見せる (Emacs 32)
+  (query-replace-show-preview #'replace-preview-both)
   (backup-by-copying t)
   (version-control t)
   (delete-old-versions t)
