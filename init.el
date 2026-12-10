@@ -1,8 +1,7 @@
 ;; -*- lexical-binding: t; -*-
 
 ;;; Native Compilation
-;; Emacs 30+ では native-comp-async-jobs-number が comp-run.el 所属になり、
-;; with-eval-after-load 'comp では効かない経路があるため直接 setq する
+;; comp-run.el 所属なので with-eval-after-load 'comp では効かないことがある。直接 setq する
 (setq native-comp-async-jobs-number 12)
 (setq byte-compile-warnings '(not obsolete))
 
@@ -63,16 +62,12 @@
   ;; version-control / delete-old-versions は emacs ブロックの :custom で設定済み
   (setq kept-new-versions 5)
   (setq kept-old-versions 3)
-  ;; custom-file を設定しないと Custom は init.el の末尾に書き込む
-  ;; (load-theme の安全確認などで実際に起きた)。Custom は使わない方針なので
-  ;; etc/custom.el に隔離し、読み込みもしない。
+  ;; 未設定だと Custom が init.el の末尾に書き込む。隔離するだけで読み込まない
   (setq custom-file (no-littering-expand-etc-file-name "custom.el")))
 (elpaca-wait)
 
-;; set-local は Emacs 31 で追加された関数で、新しめの vertico や magit が使う。
-;; compat は「31 未満」にしかバックポートしないため、関数追加前の 31.0.50
-;; スナップショットでは本体にも compat にも存在せず void になる。
-;; 本体に入ったビルドへ更新すれば fboundp 判定で自動的に無効化される。
+;; set-local (Emacs 31) は vertico や magit が使うが、追加前の 31.0.50 スナップショットには
+;; 本体にも compat にも無い。本体に入ったビルドでは fboundp で素通りする。
 (unless (fboundp 'set-local)
   (defun set-local (variable value)
     "Make VARIABLE buffer local and set it to VALUE."
@@ -99,9 +94,7 @@
   :init
   ;; set-language-environment はコーディング優先度をリセットするため先に呼ぶ
   (set-language-environment 'Japanese)
-  ;; Japanese 環境では曖昧幅の記号を幅2と数えるが、Mplus 1 code は … — ― を
-  ;; 半角で描く。数えた幅と見た目が食い違うと、dirvish の右寄せの列などが
-  ;; 行ごとにずれるので、この3文字だけ幅1と数えさせる。
+  ;; Mplus 1 code は … — ― を半角で描くので幅1と数える（幅2のままだと dirvish の列がずれる）。
   ;; set-language-environment が char-width-table を作り直すので、その後に置く。
   (dolist (c '(?… ?— ?―))
     (set-char-table-range char-width-table c 1))
@@ -121,10 +114,7 @@
   (setq split-width-threshold nil)
   (setq auto-window-vscroll nil)
   (setq fast-but-imprecise-scrolling t)
-  ;; 字下げにタブ文字を使わない。text-mode 派生の TAB は indent-relative で、
-  ;; 既定 (t) のままだとタブ文字が入る。以前は nhg-minor-mode がバッファごとに
-  ;; nil にしていたが、0.2.0 でやめたのでここで既定にする。
-  ;; Makefile など自前で t にするモードには影響しない。
+  ;; 字下げにタブ文字を使わない（text-mode 派生の TAB は既定だとタブ文字を入れる）
   (setq-default indent-tabs-mode nil)
   ;; markdown-ts-mode-maybe はグラマ未導入なら text-mode に落ちる
   (add-to-list 'auto-mode-alist '("\\.txt\\'" . markdown-ts-mode-maybe))
@@ -148,34 +138,26 @@
    ("C-\\" . dabbrev-expand)
    ("C-q" . my/epub-convert)
    ("C-c d" . my/insert-diary-entry)
-  ;; バッファ巡回はどのモードでも効かせたい。:bind だと dired (C-t は
-  ;; image-dired のプレフィックス) や org (C-M-t は org-transpose-element) の
-  ;; モードマップに負けるので、override-global-map に置いて優先させる
+  ;; :bind だと dired や org のモードマップに負けるので :bind* で優先させる
   :bind*
    ("C-t" . switch-to-next-buffer)
    ("C-M-t" . switch-to-prev-buffer)
    )
 
 ;;; load-path
-;; 個人用 Lisp は user-lisp/ に置く。Emacs 31 の User Lisp Directory 機能
-;; (startup.el の prepare-user-lisp) が early-init.el と init.el の間で走り、
-;; 再帰的に load-path 追加・バイトコンパイル・autoload 収集
-;; (.user-lisp-autoloads.el を user-lisp/ 直下に生成) まで面倒を見る。
-;; コンパイルとスクレイプはタイムスタンプ差分のときだけ。
-;; 手動で載せ直したいときは M-x prepare-user-lisp（C-u 付きで全再生成）。
+;; 個人用 Lisp は user-lisp/ に置く。load-path・バイトコンパイル・autoload は Emacs 31 の
+;; prepare-user-lisp が起動時にやる（手動なら M-x prepare-user-lisp、C-u で全再生成）。
 
 ;;; macOS 固有設定
 (when (eq system-type 'darwin)
   (setq ns-alternate-modifier 'super
         ns-command-modifier 'meta)
   (setq ns-use-proxy-icon nil)
-  ;; PATH / exec-path は early-init.el に移設（native-comp が elpaca-wait 中に
-  ;; 走るため、ここでは間に合わない）
+  ;; PATH / exec-path は early-init.el で設定（ここでは native-comp に間に合わない）
   )
 
-;; 起動時の "For information about GNU Emacs..." を出さない。startup.el は
-;; user-init-file (= init.el) の中にこの setq がそのままの形で書かれているかを
-;; 検索して判定するので、early-init.el や他の式の中に置いても効かない。
+;; 起動時のメッセージを出さない。startup.el が init.el をこの形の文字列で検索するので、
+;; 他のファイルや式の中に移すと効かない。
 (setq inhibit-startup-echo-area-message "mck")
 
 (with-eval-after-load 'warnings
@@ -184,10 +166,7 @@
 
 ;;; 表示・UI
 (blink-cursor-mode -1)
-;; hl-line を出さないバッファ (Emacs 31 の global-hl-line-buffers)。
-;; 既定値 (minibuffer / cursor-face-highlight-mode / 先頭が空白のバッファ) に
-;; *Ilist* と dirvish の作業バッファを足す。dirvish のファイルプレビューは
-;; 実ファイルを開いた普通のバッファなので、名前では除外できない。
+;; hl-line を出さないバッファ (Emacs 31)。既定値に *Ilist* と dirvish の作業バッファを足す。
 (setq global-hl-line-buffers
       '(not (or (lambda (b) (buffer-local-value 'cursor-face-highlight-mode b))
                 (lambda (b) (string-match-p "\\` " (buffer-name b)))
@@ -303,8 +282,7 @@
 (add-hook 'find-file-hook #'my/normalize-nfc-buffer)
 (add-hook 'before-save-hook #'my/normalize-nfc-buffer)
 
-;; yank系の集約: insert-for-yank は yank / yank-pop / マウス貼り付けが全て通る
-;; 漏斗。挿入直後の領域を、位置とテキストプロパティを保って正規化する。
+;; yank / yank-pop / マウス貼り付けはどれも insert-for-yank を通るので、ここで NFC にする。
 (define-advice insert-for-yank (:around (orig string) nfc-normalize)
   (let ((beg (point)))
     (funcall orig string)
@@ -314,15 +292,8 @@
 (define-advice gui-get-selection (:filter-return (s) nfc-normalize)
   (if (stringp s) (my/normalize-nfc-string s) s))
 
-;; 保存中のバッファ書き換えでリージョンが消えるのを防ぐ。
-;; text-mode 派生（markdown-ts-mode 等）は mode-require-final-newline 経由で
-;; require-final-newline が t になるため、末尾が改行でないバッファを保存すると
-;; basic-save-buffer が before-save-hook の後に \n を挿入し、そこで
-;; deactivate-mark が t になる。フックの中で退避しても後の書き換えは防げない。
-;; super-save が1秒アイドルで保存するので、末尾に書き足している最中に選択すると
-;; 1秒後にリージョンが消えていた。
-;; deactivate-mark を自分自身で let 束縛すると、中で setq されても抜けた時点で
-;; 元の値に戻る（エラーで抜けても同じ）。
+;; 保存時の書き換え（末尾の改行の追加など）でリージョンが消えるのを防ぐ。
+;; super-save の自動保存のたびに選択が外れていた。
 (defun my/save-buffer-keep-mark (fn &rest args)
   "FN の実行中に立った `deactivate-mark' を捨てる。"
   (let ((deactivate-mark deactivate-mark))
@@ -400,10 +371,7 @@
   :custom
   (tab-bar-new-tab-choice "*scratch*")
   (tab-bar-new-tab-to 'rightmost)
-  ;; tab-bar 既定のキーを作らせない (Emacs 31)。対象は C-TAB / C-S-TAB と
-  ;; tab-bar-select-tab-modifiers 由来の数字キーだけで、C-x t 系の prefix は
-  ;; グローバルマップ側なので残る。タブ移動は M-{ / M-} と C-TAB / C-S-TAB を
-  ;; グローバルに自前で当てている。
+  ;; tab-bar 既定のキー（C-TAB と数字キー）を作らせない (Emacs 31)。タブ移動は自前で当てる
   (tab-bar-define-keys nil))
 
 (use-package vim-tab-bar
@@ -465,9 +433,7 @@
   :custom
   (consult-async-refresh-delay 0.1)
   (consult-narrow-key "?")
-  ;; 末尾 / (ディレクトリ) をプレビュー対象外に。recentf-ext が recentf に
-  ;; 記録したディレクトリをプレビューすると dirvish が起動し、既存の
-  ;; dired バッファを kill して候補が dead buffer になるため
+  ;; ディレクトリはプレビューしない（dirvish が dired バッファを kill して候補が死ぬ）
   (consult-preview-excluded-files '("\\`/[^/|:]+:" "\\.gpg\\'" "/\\'")))
 
 (use-package nerd-icons-completion
@@ -479,25 +445,18 @@
   (nerd-icons-completion-mode 1))
 
 ;;; テーマ
-;; ef-themes を使う（既定のテーマは下の au-themes で当てる）。
-;; ef-themes 2.0 以降は modus-themes の派生テーマで、見出しなどの設定は
-;; modus-themes-* のユーザーオプションで行う。
-;; ef-themes は (require 'modus-themes) するが、Emacs 同梱の modus-themes は
-;; etc/themes にあって load-path に無く、package--builtin-versions にも載らない。
-;; そのため elpaca が依存として GNU ELPA の modus-themes も入れる。
+;; ef-themes は modus-themes の派生なので、見出しなどは modus-themes-* で設定する。
+;; 既定のテーマは下の au-themes で当てる。
 (use-package ef-themes
   :ensure t
   :demand t
   :bind
-  ;; テーマを選ぶのは C-c C-t の `my/theme-select'（au-themes の後に定義）。
+  ;; テーマを選ぶのは C-c C-t の `my/theme-select'
   ("C-c C-r" . ef-themes-toggle)
   :custom
   ;; C-c C-r で往復する2つ。
   (modus-themes-to-toggle '(ef-kassio ef-owl))
-  ;; 見出しのサイズ差。modus-themes-heading-N フェイスに効き、markdown-ts-mode の
-  ;; markdown-ts-heading-N はこれを :inherit しているので Markdown にもそのまま乗る。
-  ;; （org は未使用なので実質 Markdown 専用の設定になっている）
-  ;; 見出しの色は ef の既定（テーマごとの rainbow-N）に任せる。
+  ;; 見出しのサイズ差。markdown-ts-heading-N が継承するので Markdown にも効く。色は ef 任せ
   (modus-themes-headings
    '((1 . (1.5))
      (2 . (1.3))
@@ -505,26 +464,17 @@
      (4 . (1.05))
      (t . (1.0)))))
 
-;; au-themes: 低グレアの配色集（au-<系統>-<day|night>）。MELPA に無いので GitHub から。
-;; ef と同じく modus-themes の派生で、autoload が custom-theme-load-path への追加と
-;; modus-themes への登録をするので、require しなくても `my/theme-select' の候補に出て、
-;; modus-themes-to-toggle にも書ける。見出しも modus-themes-headings がそのまま効く。
+;; au-themes: 低グレアの配色集。MELPA に無いので GitHub から。modus-themes の派生。
 (use-package au-themes
   :ensure (au-themes
            :url "https://github.com/szymonwilczek/au-themes")
   :demand t
   :config
-  ;; 既定のテーマ。au の autoload（テーマの在り処の登録）が読まれた後でないと
-  ;; 見つからないので、ef-themes ではなくここで当てる。
-  ;; 第2引数 t (NO-CONFIRM) が無いと起動のたびに確認され、答えは custom-file に
-  ;; 書かれる。custom.el は読み込まない方針なので毎回聞かれることになる。
+  ;; 既定のテーマ。au の autoload の後でないと見つからないのでここで当てる。
+  ;; t が無いと毎回確認される（答えを書く custom.el を読まないため）
   (load-theme 'au-whispergrove-day t))
 
-;; modus・ef・au のテーマをまとめて選ぶ。ef-themes-select などの *-select は
-;; 自分の系統しか出さずプレビューも無い。consult-theme はプレビューできるが
-;; 明暗で分けない。ここでは modus に登録済みのテーマ全部を Light / Dark に分けて
-;; 並べ、候補を移動するたびに当てて、C-g で元に戻す（当て外しは consult-theme 任せ）。
-;; 説明は marginalia が theme カテゴリに付ける。
+;; modus に登録済みのテーマ全部を Light / Dark に分けて並べ、プレビューしながら選ぶ。
 (defun my/theme-select ()
   "modus・ef・au のテーマを明暗で分けた一覧から、プレビューしながら選ぶ。"
   (interactive)
@@ -604,9 +554,8 @@
        (user-error "リージョンを選択してください")))
     (japanese-hiragana-region beg end)))
 
-;; *Ilist* の見出し用フェイス。modus-themes-heading-N を :inherit すると
-;; :height（1.5 等）まで引き継いでサイドバーの行が巨大になるため、色だけを
-;; my/imenu-list-sync-heading-colors で取り込む。
+;; *Ilist* の見出し用フェイス。modus-themes-heading-N を継承すると :height まで付くので、
+;; 色だけを my/imenu-list-sync-heading-colors で取り込む。
 (dotimes (i 6)
   (custom-declare-face (intern (format "my/imenu-list-heading-%d" (1+ i)))
                        '((t :inherit imenu-list-entry-face))
@@ -649,23 +598,13 @@
                  (eol (line-end-position))
                  (level (min 6 (- (- end beg) 1)))
                  (face (intern (format "my/imenu-list-heading-%d" level))))
-            ;; エントリ名は markdown-ts--imenu-heading-name-function が
-            ;; `treesit-node-text' で取った本文バッファの文字列そのもので、
-            ;; markdown-ts-heading-N（:height 1.5 等）や hide-markup の
-            ;; invisible といったテキストプロパティを引きずっている。放置すると
-            ;; サイドバーの行まで拡大されるので、見た目に関わる分を先に落とす。
+            ;; エントリ名は本文の face や invisible を引きずっているので落とす
             (remove-list-of-text-properties bol eol '(face display invisible))
-            ;; display は元の文字数と幅を揃える必要がないので、# と直後の空白を
-            ;; まとめて伸縮空白 1個に置き換える。(space :width N) の N は文字幅の
-            ;; 倍数で小数も取れるため、1桁未満の細かい字下げにできる。
+            ;; # と直後の空白を字下げ用の空白 1個に見せる
             (put-text-property beg end 'display
                                `(space :width ,(* level my/imenu-list-heading-indent)))
             (put-text-property bol eol 'face face)
-            ;; テキストプロパティだけでは色が付かない。imenu-list は
-            ;; `insert-button'（＝`make-button'）を使っており、これはテキスト
-            ;; プロパティではなくオーバーレイのボタンを作る。オーバーレイの
-            ;; face はテキストプロパティの face より優先されるため、
-            ;; ボタン側も同じフェイスに差し替える必要がある。
+            ;; ボタン（オーバーレイ）の face が優先されるので、そちらも差し替える
             (when-let* ((button (button-at beg)))
               (button-put button 'face face))))))))
 
@@ -677,9 +616,7 @@
   (imenu-list-size 40)
   (imenu-list-auto-resize nil)
   :config
-  ;; imenu-list は *Ilist* のモードラインを素の形式で上書きするため、
-  ;; doom-modeline のバー（高さ確保用）が無くなり他の窓と高さがずれる。
-  ;; 上書きフックを外し、幅 40 桁向けの最小 doom-modeline を割り当てる。
+  ;; imenu-list のモードラインだと他の窓と高さがずれるので、最小の doom-modeline にする
   (remove-hook 'imenu-list-major-mode-hook #'imenu-list--set-mode-line)
   (defun my/imenu-list-modeline ()
     "*Ilist* に最小構成の doom-modeline を設定する。
@@ -688,13 +625,8 @@
     (doom-modeline-set-modeline 'my-ilist))
   (add-hook 'imenu-list-major-mode-hook #'my/imenu-list-modeline)
 
-  ;; *Ilist* の Markdown 見出しを本文と同じレベル別の色で出す。
-  ;; markdown-ts-mode の imenu は "Headings"/"Code Blocks" の2カテゴリだけの
-  ;; フラット構造で、H1〜H6 は全て同じ深さ（depth 1）に並ぶ。よって
-  ;; imenu-list の深さベースの色分け（imenu-list-entry-face-N）ではレベルを
-  ;; 区別できない。一方 markdown-ts--imenu-heading-name-function は
-  ;; atx_heading の行をそのまま返すのでエントリ名に # が残っており、
-  ;; これを数えればレベルが分かる。
+  ;; *Ilist* の Markdown 見出しをレベル別の色で出す。imenu では全見出しが同じ深さなので、
+  ;; エントリ名に残る # の数でレベルを判定する。
   (my/imenu-list-sync-heading-colors)
   (add-hook 'enable-theme-functions #'my/imenu-list-sync-heading-colors)
   (advice-add 'imenu-list-insert-entries :after
@@ -705,21 +637,14 @@
 (use-package treesit
   :ensure nil
   :custom
-  ;; markdown-ts-mode-maybe は「グラマが両方揃っている」か「treesit-enabled-modes
-  ;; に markdown-ts-mode が入っている」ときだけ markdown-ts-mode にし、
-  ;; それ以外は黙って text-mode に落ちる。ここに書いておくと、グラマ未導入の
-  ;; 環境でも text-mode に落ちずに導入を尋ねてくれる。
-  ;; t（全 ts-mode を有効）にはしない。使っていない言語まで major-mode-remap-alist
-  ;; に載り、開くたびにグラマ導入を聞かれるため。
+  ;; グラマ未導入でも text-mode に落ちず導入を尋ねるようにする。
+  ;; t にすると使わない言語まで導入を聞かれる。
   (treesit-enabled-modes '(markdown-ts-mode))
-  ;; グラマ未導入時は確認してから導入する（既定値だが明示）。
-  ;; インストール先は ~/.emacs.d/tree-sitter/。always にすると無確認で
-  ;; git clone とコンパイルが走る。
+  ;; グラマは確認してから導入する（既定値だが明示）
   (treesit-auto-install-grammar 'ask))
 
 ;;; Markdown
-;; Emacs 32 同梱の markdown-ts-mode を使う。.md/.markdown/.mdx の
-;; auto-mode-alist 登録は markdown-ts-mode 側の autoload で済んでいる。
+;; Emacs 32 同梱の markdown-ts-mode を使う。
 
 (defun my/markdown-paste-image-macos ()
   "クリップボードの画像を一意なファイル名で保存し、リンクを挿入する。"
@@ -761,8 +686,7 @@
   ;; markdown-ts-view-mode が立てた read-only を明示的に降ろす
   (setq buffer-read-only nil))
 
-;; 同梱の markdown-ts-mode 側でこれらのコマンドは autoload されていないため、
-;; transient メニュー（my/outline-menu）から参照できるよう宣言しておく。
+;; 同梱版では autoload されていないので、my/outline-menu から呼べるよう宣言する
 (autoload 'markdown-ts-toggle-hide-markup "markdown-ts-mode" nil t)
 (autoload 'markdown-ts-toggle-inline-images "markdown-ts-mode" nil t)
 
@@ -783,21 +707,17 @@ Emacs 31 から line-spacing が (ABOVE . BELOW) の cons を取れるので、
   ;; 開いた時点で装飾を隠し画像を出す（view-mode と同じ見え方で編集できる）
   (markdown-ts-hide-markup t)
   (markdown-ts-inline-images t)
-  ;; 旧 create-image advice（:scale 0.4）の代わり。ウィンドウ幅で頭打ちにする
+  ;; 画像はウィンドウ幅で頭打ちにする
   (markdown-ts-image-max-width 'window)
   (markdown-ts-fontify-code-blocks-natively t)
-  ;; markdown-ts-convert / -convert-file の書き出し設定。markdown-ts-mode-x.el
-  ;; 側は autoload 済みなので require は不要（Emacs 32 の loaddefs.el に入っている）。
-  ;; nil のままだと形式とコンバータの両方を聞かれるので pandoc に固定する。
+  ;; markdown-ts-convert の書き出しは pandoc で HTML（nil だと毎回聞かれる）
   (markdown-ts-default-converter '(html . pandoc))
-  ;; C-u M-x markdown-ts-convert で生成物を表示するときの開き方。
-  ;; 既定の eww ではなく OS 既定ブラウザ（このマシンでは Safari）に投げる。
+  ;; 生成物は eww ではなく OS 既定のブラウザで開く
   (markdown-ts-convert-display-function #'browse-url-of-file)
   :hook ((markdown-ts-mode markdown-ts-view-mode) . my/markdown-readable-spacing)
   :config
-  ;; 表示用に使うのでデフォルトのキーバインドは空にする。
-  ;; setq で別マップに差し替えると派生モードが捕まえた旧参照に効かず、
-  ;; :bind だとクリアとの順序が保証されないため、setcdr で空にしてから束縛する。
+  ;; 既定のキーバインドは空にする。派生モードも同じマップを参照するので setq で差し替えず
+  ;; setcdr で中身を消す。
   (setcdr markdown-ts-mode-map nil)
   (keymap-set markdown-ts-mode-map "C-c I" #'my/markdown-paste-image-macos)
   (keymap-set markdown-ts-mode-map "C-c C-i" #'markdown-ts-toggle-inline-images)
@@ -818,8 +738,7 @@ Emacs 31 から line-spacing が (ABOVE . BELOW) の cons を取れるので、
   :config
   (super-save-mode 1))
 
-;; *scratch* を remember-notes のファイル (no-littering で var/remember/data)
-;; に置き換えて、中身をセッションをまたいで残す。保存は super-save 任せ。
+;; *scratch* を remember-notes に置き換えて、中身をセッションをまたいで残す。
 (defun my/remember-notes-home-directory ()
   "ノートバッファの作業ディレクトリをホームにする。
 ファイルを開いたバッファなので既定では var/remember/ になり、起動直後の
@@ -846,8 +765,7 @@ C-x C-f などがそこから始まってしまう。保存先は `buffer-file-n
 
 (use-package saveplace
   :custom
-  ;; 5分ごとに places を書き出す (Emacs 31)。既定の nil はモード終了時のみで、
-  ;; クラッシュや強制終了で位置を丸ごと失う。
+  ;; 5分ごとに書き出す (Emacs 31)。既定では終了時だけで、落ちると失う
   (save-place-autosave-interval 300)
   :hook (after-init . save-place-mode))
 
@@ -884,10 +802,7 @@ C-x C-f などがそこから始まってしまう。保存先は `buffer-file-n
   :init
   (run-with-idle-timer 1 nil #'recentf-mode)
   :config
-  ;; recentf が一覧を書き出すのは Emacs の終了時だけ。何日も起動したままだと
-  ;; クラッシュや強制終了でその間の履歴を丸ごと失うので、掃除のついでに保存する。
-  ;; recentf-show-messages を nil にして、保存のたびの "Wrote ..." を出さない
-  ;; （掃除の "Cleaning up..." は無条件に出るのでそのまま）。
+  ;; recentf は終了時にしか書き出さないので、掃除のついでに黙って保存する
   (defun my/recentf-cleanup-and-save ()
     "recentf の一覧を掃除して、ファイルに書き出す。"
     (let ((recentf-show-messages nil))
@@ -984,14 +899,12 @@ C-x C-f などがそこから始まってしまう。保存先は `buffer-file-n
         ("<backspace>" . dired-up-directory)))
 
 ;;; BM
-;; セッションを跨いだ永続化はしない (bm-buffer-persistence はデフォルトの nil のまま)。
-;; リポジトリ関連のフックが無いので :defer が実際に効き、初回キー押下までロードされない。
+;; セッションを跨いだ永続化はしない (bm-buffer-persistence は既定の nil)。
 (use-package bm
   :ensure t
   :defer t
   :custom-face
-  ;; 既定の前景色 White/Black は淡い地だと読めないので、文字色は通常のままにする。
-  ;; 背景色は下の my/bm-sync-face-color がテーマに合わせて付ける。
+  ;; 文字色は変えない（既定の White/Black は淡い地で読めない）。背景色は my/bm-sync-face-color で
   (bm-face ((t (:extend t))))
   :bind
   (("C-M-m" . bm-toggle)
@@ -1170,19 +1083,13 @@ ef・au など modus 派生のテーマならその配色の bg-magenta-subtle �
 	  (skk-lookup-search)
           ))
 
-  ;; 類語: 通常の候補が尽きたあとに、岩波日本語表現辞典の類語グループの語を
-  ;; 続けて出す (skk-search-prog-list の最後に足す。学習はしない)。
-  ;; ~/Documents/github/skk-ruigo で make install すると、辞書が
-  ;; ~/.skk.d/SKK-JISYO.ruigo に、skk-ruigo.el が user-lisp/ に入る。
+  ;; 類語: 通常の候補が尽きたあとに類語を出す（学習はしない）。
+  ;; ~/Documents/github/skk-ruigo の make install で入る。
   (when (require 'skk-ruigo nil t)
     (skk-ruigo-setup))
 
-  ;; 送りすぎの補正。OkoNau と打つと「おこn /行/」が当たって「行なう」に
-  ;; なる。漢字の読みに含まれる仮名まで送ってしまった形は辞書では直せない
-  ;; ので、確定のときに余分な送り仮名を落として本則の「行う」にする。
-  ;; 各要素は (見出し 落とす送り仮名 漢字)。常用漢字表の訓と SKK-JISYO.L の
-  ;; 見出しを突き合わせて拾った。送り仮名が違えば触らない (ふk+け の
-  ;; 「深ける」など)。「侘び寂び」と書けるよう さb/寂 は入れていない。
+  ;; 送りすぎの補正。OkoNau の「行なう」は辞書では直せないので、確定時に「行う」にする。
+  ;; 「侘び寂び」と書けるよう さb/寂 は入れていない。
   (defvar my/skk-okuri-sugi-alist
     '(("おこn" "な" "行") ("あらw" "わ" "表") ("あらw" "わ" "現")
       ("ことw" "わ" "断") ("みじk" "か" "短") ("うしn" "な" "失")
@@ -1216,10 +1123,8 @@ ef・au など modus 派生のテーマならその配色の bg-magenta-subtle �
   (ddskk-posframe-mode 1))
 
 ;;; consult 系ミニバッファでの SKK
-;; DDSKK はミニバッファに入っても自動では ON にならない。skk-setup-minibuffer は
-;; skk-minibuffer-origin-mode を見るだけだが、DDSKK 17.2 ではこの変数を
-;; セットするコードが存在しないため、素で hook に足しても何も起きない。
-;; そこで呼び出し元バッファの入力モードを自前で判定して引き継ぐ。
+;; DDSKK 17.2 はミニバッファで自動では ON にならない（skk-setup-minibuffer は効かない）ので、
+;; 呼び出し元の入力モードを自前で引き継ぐ。
 (defvar my/skk-minibuffer-commands
   '(consult-line consult-ripgrep consult-outline consult-buffer consult-fd)
   "ミニバッファで SKK の入力モードを引き継ぐコマンドのリスト。")
@@ -1249,12 +1154,8 @@ ef・au など modus 派生のテーマならその配色の bg-magenta-subtle �
 
 (add-hook 'minibuffer-setup-hook #'my/skk-minibuffer-inherit-mode)
 
-;; Emacs 32 の文字幅測定は work-buffer に文字列・プロパティを入れ、最後に
-;; erase-buffer する。この内部編集が deactivate-mark を立て、doom-modeline の
-;; 幅測定を伴う C-n/C-p で、未編集バッファの選択まで解除されることがある。
-;; work-buffer--release の kill-all-local-variables 'reset の不具合を回避する。
-;; 測定は本文編集ではないので、測定中だけ変更フック（選択解除を含む）を抑止。
-;; deactivate-mark は buffer-local のため、呼び出し元での let 束縛だけでは防げない。
+;; Emacs 32 の文字幅測定が内部で work-buffer を書き換えて deactivate-mark を立て、
+;; doom-modeline の測定を伴う C-n/C-p で選択が外れる。測定中だけ変更フックを止める。
 (defun my/pixel-measurement-keep-mark (fn &rest args)
   "FN による文字幅測定の内部編集で、操作中の選択を解除させない。"
   (let ((inhibit-modification-hooks t))
@@ -1321,9 +1222,7 @@ ef・au など modus 派生のテーマならその配色の bg-magenta-subtle �
            :url "https://github.com/ichibeikatura/proofreader.el")
   :defer t
   :custom
-  ;; proofreader-select-model が選んだモデルを保存するファイル。既定は
-  ;; ~/.emacs.d 直下なので var/ へ。proofreader-model はここで設定しない
-  ;; （設定すると保存した選択より優先されてしまう）。
+  ;; 選んだモデルの保存先を var/ へ。proofreader-model は設定しない（保存した選択に勝つため）
   (proofreader-state-file
    (no-littering-expand-var-file-name "proofreader/state.eld"))
   :commands (proofreader-send-buffer
@@ -1369,9 +1268,7 @@ ef・au など modus 派生のテーマならその配色の bg-magenta-subtle �
   :defer t
   :bind ("C-M-=" . year-convert-at-point))
 
-;; Emacs のサーバ。zellij-send の Claude Code フック（Stop・状態フック）は
-;; emacsclient で Emacs に知らせるので、起動時に立てておく（立っていなければ
-;; フックが届かず、ダッシュボードの状態が画面だけからの推測になる）。
+;; zellij-send の Claude Code フックが emacsclient で知らせてくるので、サーバを立てておく。
 (use-package server
   :ensure nil
   :config
@@ -1389,19 +1286,16 @@ ef・au など modus 派生のテーマならその配色の bg-magenta-subtle �
   ;; スラッシュコマンド一覧のキャッシュ。既定は ~/.emacs.d/zellij-send/ なので var/ へ
   (zellij-send-slash-cache-directory
    (no-littering-expand-var-file-name "zellij-send/slash-commands/"))
-  ;; 新規セッションを 500 行にする。会話全体が黒板に映り、過去の発言を
-  ;; ターミナルの文字を縮めずに読める（80 行と比べて重さはほぼ同じ。実測済み）
+  ;; 新規セッションを 500 行にして、会話全体を文字を縮めずに読む（80 行と重さは同じ）
   (zellij-send-session-size '(320 . 500)))
 
-;; セッション一覧ダッシュボード。zellij-send.el と同じリポジトリに同梱されて
-;; いるので :ensure nil（elpaca がリポジトリごと load-path に入れている）。
-;; C-c t → D、または zellij-send バッファで C-c C-a → d でも開く。
+;; セッション一覧ダッシュボード。zellij-send と同じリポジトリなので :ensure nil。
 (use-package zellij-send-dashboard
   :ensure nil
   :defer t
   :commands (zellij-send-dashboard)
   :custom
-  ;; 下部に内容ぴったりの高さで開く（セッションは数個なので画面を占有しない）
+  ;; 下部に内容ぴったりの高さで開く
   (zellij-send-dashboard-max-height 16)
   (zellij-send-dashboard-tail-width 40)
   ;; 使用状況（/usage 相当）: statusLine フックが書くキャッシュを読む
@@ -1417,9 +1311,7 @@ ef・au など modus 派生のテーマならその配色の bg-magenta-subtle �
   (post-hatena-hatena-id "cocolog-nifty")
   (post-hatena-blog-id "cocolog-nifty.hatenablog.com"))
 
-;; 本を書く作業台 shosei の Emacs 側のおまけ。M-x shosei-init で本のフォルダを
-;; 作って dired で開く。本体の Python スクリプト shosei は ~/.bin に置いてある
-;; （PATH 上にあることが前提）。
+;; 本を書く作業台 shosei の Emacs 側。本体のスクリプトは ~/.bin（PATH 上が前提）。
 (use-package shosei
   :ensure (shosei
            :url "https://github.com/ichibeikatura/shosei")
@@ -1571,12 +1463,8 @@ ef・au など modus 派生のテーマならその配色の bg-magenta-subtle �
     (insert (format-time-string "%Y-%m-%d %H:%M\n" (current-time)))
     (insert "#title: ")))
 
-;; 対象は user-lisp/ のみ。バイトコンパイルは prepare-user-lisp が見るが、
-;; ネイティブコンパイルまではしないのでここで明示的に走らせる。
-;; init.el は起動時にソースが読まれるため .eln は
-;; 使われない上、コンパイル用サブプロセスでは elpaca-use-package-mode が
-;; 無効なので use-package の :ensure が compile 時に素の package.el で実行され
-;; elpa/ が生成される副作用がある。elpaca/builds/ は elpaca がコンパイル済み。
+;; user-lisp/ をネイティブコンパイルする（prepare-user-lisp はバイトコンパイルまで）。
+;; init.el は入れない: コンパイル時に :ensure が package.el で走って elpa/ ができる。
 (defun my/native-comp-packages ()
   (interactive)
   (let ((dir (locate-user-emacs-file "user-lisp/")))
