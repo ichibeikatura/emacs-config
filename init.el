@@ -1446,20 +1446,111 @@ ef・au など modus 派生のテーマならその配色の bg-magenta-subtle �
       (unless (eql status 0)
         (message "EPUB generation failed (exit %s)" status)))))
 
+;; 和暦の日付を西暦に直す（C-c d の日付入力用）。
+;; 明治5年までは旧暦なので、月日はそのまま西暦の月日として扱われる点に注意。
+(defconst my/date-ja-eras
+  ;; (元号 略号 元年の西暦 始まりの日 終わりの日)。日は (年 月 日)、nil は制限なし。
+  ;; 明治の始まりは旧暦の日付を弾かないよう nil にしてある。
+  '(("明治" "M" 1868 nil         (1912 7 30))
+    ("大正" "T" 1912 (1912 7 30) (1926 12 25))
+    ("昭和" "S" 1926 (1926 12 25) (1989 1 7))
+    ("平成" "H" 1989 (1989 1 8)  (2019 4 30))
+    ("令和" "R" 2019 (2019 5 1)  nil)))
+
+(defun my/date-ja--number (s)
+  "算用数字・漢数字・「元」の S を数にする。読めなければ nil。"
+  (let ((digit (lambda (c) (string-search (string c) "〇一二三四五六七八九"))))
+    (cond
+     ((string= s "元") 1)
+     ((string-match-p "\\`[0-9]+\\'" s) (string-to-number s))
+     ((string-search "十" s)
+      (let* ((i (string-search "十" s))
+             (tens (substring s 0 i))
+             (ones (substring s (1+ i))))
+        (when (and (<= (length tens) 1) (<= (length ones) 1)
+                   (not (string-search "十" ones)))
+          (+ (* 10 (if (string-empty-p tens) 1 (funcall digit (aref tens 0))))
+             (if (string-empty-p ones) 0 (funcall digit (aref ones 0)))))))
+     (t (let ((n 0))
+          (dolist (c (string-to-list s) n)
+            (setq n (+ (* n 10) (funcall digit c)))))))))
+
+(defun my/date-ja--in-era-p (era date)
+  "DATE (年 月 日) が ERA の期間に入るか。"
+  (let ((abs (lambda (d) (calendar-absolute-from-gregorian
+                          (list (nth 1 d) (nth 2 d) (nth 0 d)))))
+        (start (nth 3 era))
+        (end (nth 4 era)))
+    (and (or (null start) (<= (funcall abs start) (funcall abs date)))
+         (or (null end) (<= (funcall abs date) (funcall abs end))))))
+
+(defun my/parse-date-ja (input)
+  "INPUT を (年 月 日) の西暦にする。月日が無ければ (年 nil nil)。
+読めなければ nil、存在しない日付なら user-error。
+例: 19240503 / 1924年5月3日 / 大正130503 / 大正13年5月3日 / T13.5.3 /
+大正十三年五月三日 / 大正13（月日なし）。全角の数字や記号も可。"
+  (require 'calendar)
+  (let* ((case-fold-search nil)
+         (s (string-trim (ucs-normalize-NFKC-string input)))
+         (num "\\([0-9]+\\|[〇一二三四五六七八九十]+\\)")
+         (sep1 "\\(?:\\s-*[年/.-]\\s-*\\|\\s-+\\)")
+         (sep2 "\\(?:\\s-*[月/.-]\\s-*\\|\\s-+\\)")
+         era year-re y m d)
+    (when (string-match "\\`\\(明治\\|大正\\|昭和\\|平成\\|令和\\|[MTSHRmtshr]\\)\\.?\\s-*" s)
+      (let ((name (upcase (match-string 1 s))))
+        (setq era (seq-find (lambda (e) (member name (list (nth 0 e) (nth 1 e))))
+                            my/date-ja-eras)
+              s (substring s (match-end 0)))))
+    (setq year-re (if era
+                      "\\(元\\|[0-9]\\{1,2\\}\\|[〇一二三四五六七八九十]+\\)"
+                    "\\([0-9]\\{4\\}\\)"))
+    (cond
+     ;; 年と月日がひと続き: 19240503 / 大正130503 / 大正1 0503
+     ((string-match (concat "\\`" (if era "\\([0-9]\\{1,2\\}\\)" year-re)
+                            "\\s-*年?\\s-*\\([0-9]\\{2\\}\\)\\([0-9]\\{2\\}\\)\\'")
+                    s)
+      (setq y (match-string 1 s) m (match-string 2 s) d (match-string 3 s)))
+     ;; 区切りあり: 1924年5月3日 / 大正13年5月3日 / T13.5.3 / 1924 5 3
+     ((string-match (concat "\\`" year-re sep1 num sep2 num "\\s-*日?\\'") s)
+      (setq y (match-string 1 s) m (match-string 2 s) d (match-string 3 s)))
+     ;; 年だけ: 大正13 / 大正13年 / 1924年
+     ((string-match (concat "\\`" year-re "\\s-*年?\\'") s)
+      (setq y (match-string 1 s))))
+    (when y
+      (let ((yn (my/date-ja--number y))
+            (mn (and m (my/date-ja--number m)))
+            (dn (and d (my/date-ja--number d))))
+        (when (and yn (or (null m) (and mn dn)))
+          (let ((wy (if era (+ (nth 2 era) yn -1) yn))
+                (label (if era (format "%s%d年" (car era) yn) (format "%d年" yn))))
+            (when (and era (or (< yn 1)
+                               (and (nth 4 era) (> wy (car (nth 4 era))))))
+              (user-error "%sはありません" label))
+            (when mn
+              (unless (calendar-date-is-valid-p (list mn dn wy))
+                (user-error "%s%d月%d日はありません" label mn dn))
+              (when (and era (not (my/date-ja--in-era-p era (list wy mn dn))))
+                (user-error "%s%d月%d日は%sの期間外です" label mn dn (car era))))
+            (list wy mn dn)))))))
+
+(defun my/read-date-ja (prompt)
+  "PROMPT で日付を読み、西暦の (年 月 日) を返す。
+年だけ入れたときは月日を続けて聞く。"
+  (let* ((input (read-string prompt))
+         (date (my/parse-date-ja input)))
+    (unless date
+      (user-error "日付として読めません: %s" input))
+    (unless (nth 1 date)
+      (let ((md (read-string (format "%d年の月日 (MMDD / 5月3日): " (car date)))))
+        (setq date (my/parse-date-ja (concat input " " md)))
+        (unless (and date (nth 1 date))
+          (user-error "月日として読めません: %s" md))))
+    date))
+
 (defun my/insert-diary-entry ()
   (interactive)
-  (let ((input (read-string "日付 (YYYYMMDD): ")))
-    (require 'calendar)
-    (unless (and (string-match-p "\\`[0-9]\\{8\\}\\'" input)
-                 (calendar-date-is-valid-p
-                  (list (string-to-number (substring input 4 6))
-                        (string-to-number (substring input 6 8))
-                        (string-to-number (substring input 0 4)))))
-      (user-error "実在する日付を YYYYMMDD の8桁で入力してください"))
-    (let* ((date (format "%s年%s月%s日"
-                         (substring input 0 4)
-                         (substring input 4 6)
-                         (substring input 6 8)))
+  (let ((ymd (my/read-date-ja "日付 (19240503 / 大正13年5月3日 / 大正13 など): ")))
+    (let* ((date (apply #'format "%04d年%02d月%02d日" ymd))
            (source (read-string "出典: "))
            (author (if (string-match "^\\([^ 　]+\\)" source)
                        (match-string 1 source)
