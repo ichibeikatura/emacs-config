@@ -1129,6 +1129,13 @@
   (doom-modeline-def-modeline 'my-ilist
     '(bar buffer-info)
     '(" "))
+  ;; SKK の [あ] は初回起動時に一度だけ mode-line-format へ足されるので、init.el の再読み込みなどで
+  ;; doom-modeline が書式を作り直すと消える。作り直すたびに足し直す
+  (define-advice doom-modeline-set-modeline (:after (_key &optional default) my-keep-skk)
+    (let ((fmt (if default (default-value 'mode-line-format) mode-line-format)))
+      (when (and (consp fmt) (not (memq 'skk-modeline-input-mode fmt)))
+        (setf (if default (default-value 'mode-line-format) mode-line-format)
+              (append '("" skk-modeline-input-mode) fmt)))))
   (doom-modeline-mode 1))
 
 ;;; 便利ツール & 自作関数
