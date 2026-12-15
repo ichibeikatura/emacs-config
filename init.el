@@ -675,15 +675,7 @@
   (keymap-set markdown-ts-mode-map "C-c C-i" #'markdown-ts-toggle-inline-images)
   (keymap-set markdown-ts-mode-map "C-c v" #'my/markdown-view)
   ;; view 側の n/p/f/b/q は special-mode-map のまま
-  (keymap-set markdown-ts-view-mode-map "e" #'my/markdown-edit)
-  ;; コードブロック内の RET が落ちるのを防ぐ。SKK の advice で newline の引数上限が
-  ;; many になり、同梱版が数値と比べてしまう。上流では修正済みで、Emacs を更新したら消す
-  (define-advice markdown-ts--run-command-in-code-block
-      (:filter-args (args) newline-arity)
-    (if (eq (nth 1 args) 'newline)
-        `(,(car args) ,(lambda (&optional arg interactive) (newline arg interactive))
-          ,@(nthcdr 2 args))
-      args)))
+  (keymap-set markdown-ts-view-mode-map "e" #'my/markdown-edit))
 
 (use-package uniquify
   :custom
