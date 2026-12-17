@@ -125,7 +125,6 @@
    ("C-c C-f" . consult-fd)
    ("C-c C-j" . open-junk-file)
    ("C-]" . hippie-expand)
-   ("C-\\" . dabbrev-expand)
    ("C-q" . my/epub-convert)
    ("C-c d" . my/insert-diary-entry)
   ;; dired や org のモードマップに勝つよう :bind* にする
@@ -1214,6 +1213,8 @@
            :url "https://github.com/ichibeikatura/zellij-send.el")
   :defer t
   :commands (zellij-send)
+  ;; 起動中のエージェントを順に切り替える（略語展開は M-/ で呼ぶ）
+  :bind ("C-\\" . zellij-send-next-agent)
   :custom
   ;; スマホから操作できるようにする
   (zellij-send-remote-control t)
