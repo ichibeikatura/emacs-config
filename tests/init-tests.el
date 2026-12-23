@@ -15,7 +15,9 @@
                    my/normalize-nfc-string my/normalize-nfc-buffer
                    my/save-buffer-keep-mark my/change-font
                    my/pixel-measurement-keep-mark
-                   my/markdown-paste-image-macos my/insert-diary-entry)))
+                   my/markdown-paste-image-macos my/insert-diary-entry
+                   my/date-ja--number my/date-ja--in-era-p
+                   my/parse-date-ja my/read-date-ja)))
   (with-temp-buffer
     (insert-file-contents init-file)
     (goto-char (point-min))
@@ -27,6 +29,8 @@
                       (and (eq (car-safe form) 'defvar)
                            (memq (cadr form) '(my-font-alist my-current-font-name
                                                my-current-font-size)))
+                      (and (eq (car-safe form) 'defconst)
+                           (eq (cadr form) 'my/date-ja-eras))
                       (and (eq (car-safe form) 'define-advice)
                            (memq (cadr form) '(insert-for-yank gui-get-selection))))
               (eval form t))))
@@ -235,7 +239,7 @@
       (should (= my-current-font-size 14)))))
 
 (ert-deftest init-diary-rejects-malformed-or-impossible-dates ()
-  (dolist (date '("" "2026" "202609090" "abcdefgh" "20260229" "20260431" "20261301" "00000101"))
+  (dolist (date '("" "202609090" "abcdefgh" "20260229" "20260431" "20261301" "00000101"))
     (with-temp-buffer
       (let ((calls 0))
         (cl-letf (((symbol-function 'read-string)
@@ -253,5 +257,26 @@
         (my/insert-diary-entry))
       (should (equal (buffer-string) "2024年02月29日 | 山田\n\n出典:山田 太郎の本\n\n----\n"))
       (should (= (line-number-at-pos) 2)))))
+
+;; 期待値は手で決めた西暦。実装の計算を写さない
+(ert-deftest init-diary-parses-japanese-and-western-dates ()
+  (dolist (case '(("19240503" 1924 5 3) ("大正13年5月3日" 1924 5 3)
+                  ("T13.5.3" 1924 5 3) ("大正130503" 1924 5 3)
+                  ("大正十三年五月三日" 1924 5 3) ("１９２４年５月３日" 1924 5 3)
+                  ("昭和64年1月7日" 1989 1 7) ("平成元年1月8日" 1989 1 8)
+                  ("令和元年5月1日" 2019 5 1) ("大正13" 1924 nil nil)
+                  ("1924年" 1924 nil nil)))
+    (should (equal (my/parse-date-ja (car case)) (cdr case)))))
+
+(ert-deftest init-diary-rejects-dates-outside-the-era ()
+  (dolist (date '("昭和64年1月8日" "平成元年1月7日" "大正16年1月1日" "平成0年1月1日"))
+    (should-error (my/parse-date-ja date) :type 'user-error)))
+
+(ert-deftest init-diary-asks-month-and-day-when-only-the-year-is-given ()
+  (dolist (case '(("大正13" "0503") ("1924" "5月3日")))
+    (let ((answers (copy-sequence case)))
+      (cl-letf (((symbol-function 'read-string) (lambda (&rest _) (pop answers))))
+        (should (equal (my/read-date-ja "日付: ") '(1924 5 3))))
+      (should-not answers))))
 
 ;;; init-tests.el ends here

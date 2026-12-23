@@ -36,7 +36,7 @@ Dvorak 配列。`dvorak` / `qwerty` コマンドで切り替え可能。SKK の�
 ### 依存関係（Homebrew）
 
 ```bash
-brew install ripgrep fd coreutils pngpaste
+brew install ripgrep fd coreutils pngpaste git-delta pandoc
 ```
 
 ### フォント

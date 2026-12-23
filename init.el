@@ -383,7 +383,7 @@
   :config
   (require 'vertico-directory)
   (setq completion-category-overrides
-	'((file (styles basic partial-completion orderless))))
+        '((file (styles basic partial-completion orderless))))
   (keymap-set vertico-map "RET" #'vertico-directory-enter)
   (keymap-set vertico-map "DEL" #'vertico-directory-delete-char)
   ;; C-' をもう一度押したら閉じる（そのままだと入れ子で開く）
@@ -833,8 +833,8 @@
           ("d" ,(expand-file-name "~/Downloads/") "Downloads")
           ("t" ,(expand-file-name "~/.Trash/")    "Trash")
           ("c" ,(expand-file-name "~/.emacs.d/")   ".emacs.d")
-	  ("g" ,(expand-file-name "~/Documents/github/")   "Github")
-	  ))
+          ("g" ,(expand-file-name "~/Documents/github/")   "Github")
+          ))
   :bind
   (:map dirvish-mode-map
         ("a" . dirvish-quick-access)
@@ -1018,7 +1018,7 @@
           (skk-search-jisyo-file skk-initial-search-jisyo 10000 t)
           (skk-search-server skk-aux-large-jisyo 10000)
           (skk-search-jisyo-file (expand-file-name "SKK-JISYO.neko" skk-user-directory) 10000) ; 『猫』の人名
-	  (skk-lookup-search)
+          (skk-lookup-search)
           ))
 
   ;; 候補が尽きたら類語を出す。~/Documents/github/skk-ruigo の make install で入る
