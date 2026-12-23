@@ -353,6 +353,9 @@
   :custom
   (tab-bar-new-tab-choice "*scratch*")
   (tab-bar-new-tab-to 'rightmost)
+  ;; 隠れたタブに出ていたバッファが kill されても、戻ったときに
+  ;; "This window displayed the buffer ..." の案内を出さず別のバッファを出す
+  (tab-bar-select-restore-windows nil)
   ;; tab-bar 既定のキーを作らせない (Emacs 31)
   (tab-bar-define-keys nil))
 
