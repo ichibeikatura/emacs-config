@@ -1061,9 +1061,9 @@
   (ddskk-posframe-mode 1))
 
 ;;; consult 系ミニバッファでの SKK
-;; DDSKK 17.2 はミニバッファで自動 ON にならないので、呼び出し元のモードを引き継ぐ
+;; DDSKK 17.2 はミニバッファで自動 ON にならないので、検索では呼び出し元のモードを引き継ぐ
 (defvar my/skk-minibuffer-commands
-  '(consult-line consult-ripgrep consult-outline consult-buffer consult-fd)
+  '(consult-line consult-ripgrep consult-outline consult-fd)
   "ミニバッファで SKK の入力モードを引き継ぐコマンドのリスト。")
 
 (defun my/skk-minibuffer-inherit-mode ()
