@@ -70,6 +70,7 @@ EPUBリーダで更新が反映されない場合はキャッシュを消して�
 | `M-o` | SKK モード切替 |
 | `C-s` | consult-line（バッファ内検索） |
 | `C-'` | consult-buffer |
+| `M-"` | consult-project-buffer（プロジェクトのバッファと最近のファイル） |
 | `C-x C-y` | 最近開いたファイル |
 | `C-c C-s` | consult-ripgrep |
 | `C-c S` | deadgrep |

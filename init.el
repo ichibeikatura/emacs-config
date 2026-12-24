@@ -410,6 +410,8 @@
    ("C-;" . consult-history)
    ("C-M-y" . consult-yank-pop)
    ("C-'" . consult-buffer)
+   ;; プロジェクトのバッファと、履歴にあるプロジェクトのファイル
+   ("M-\"" . consult-project-buffer)
    ("M-g M-g" . consult-goto-line)
    ("C-c C-s" . consult-ripgrep)
    ("C-x C-y" . consult-recent-file))
