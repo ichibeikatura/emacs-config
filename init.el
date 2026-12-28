@@ -343,7 +343,8 @@
       ("i" "対話的に置き換え"        proofreader-apply-interactive)
       ("A" "一括置き換え"            proofreader-apply)
       ("o" "校正ファイルを開く"      proofreader-open-json)]
-     ["agent-desk"
+     ["AI"
+      ("z" "zellij-send"        zellij-send)
       ("k" "agent-desk"         agent-desk)]
      ]))
 
@@ -1206,12 +1207,28 @@
   :defer t
   :bind ("C-M-=" . year-convert-at-point))
 
-;; emacsclient から使えるようにする
+;; zellij-send のフックが emacsclient で知らせてくる
 (use-package server
   :ensure nil
   :config
   (unless (server-running-p)
     (server-start)))
+
+;; バッファを触っていて AI を使いたくなったときの入口。AI に集中するときは agent-desk
+(use-package zellij-send
+  :ensure (zellij-send
+           :url "https://github.com/ichibeikatura/zellij-send.el")
+  :defer t
+  :commands (zellij-send)
+  ;; 起動中のエージェントを順に切り替える
+  :bind ("C-M-\\" . zellij-send-next-agent)
+  :custom
+  ;; スマホから操作できるようにする
+  (zellij-send-remote-control t)
+  (zellij-send-slash-cache-directory
+   (no-littering-expand-var-file-name "zellij-send/slash-commands/"))
+  ;; 会話全体を文字を縮めずに読む（80 行と重さは同じ）
+  (zellij-send-session-size '(320 . 500)))
 
 ;; 画面だけをここで入れる。サーバーは ~/.bin/desk から起動する
 (use-package agent-desk
@@ -1220,8 +1237,15 @@
            :files ("emacs/agent-desk.el"))
   :defer t
   :commands (agent-desk)
-  ;; どこからでも、次のエージェントへ
-  :bind ("C-M-\\" . agent-desk-next-agent)
+  ;; agent-desk の中では、同じキーで agent-desk の次のエージェントへ
+  :bind (:map agent-desk-common-map
+         ("C-M-\\" . agent-desk-next-agent)
+         :map agent-desk-reply-mode-map
+         ("C-M-\\" . agent-desk-next-agent)
+         :map agent-desk-diff-mode-map
+         ("C-M-\\" . agent-desk-next-agent)
+         :map agent-desk-text-mode-map
+         ("C-M-\\" . agent-desk-next-agent))
   :custom
   (agent-desk-state-file
    (no-littering-expand-var-file-name "agent-desk/state.eld")))
