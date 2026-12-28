@@ -345,7 +345,8 @@
       ("o" "校正ファイルを開く"      proofreader-open-json)]
      ["zellij-send"
       ("z" "zellij-send"        zellij-send)
-      ("D" "ダッシュボード"     zellij-send-dashboard)]
+      ("D" "ダッシュボード"     zellij-send-dashboard)
+      ("k" "agent-desk"         agent-desk)]
      ]))
 
 (use-package tab-bar
