@@ -343,9 +343,7 @@
       ("i" "対話的に置き換え"        proofreader-apply-interactive)
       ("A" "一括置き換え"            proofreader-apply)
       ("o" "校正ファイルを開く"      proofreader-open-json)]
-     ["zellij-send"
-      ("z" "zellij-send"        zellij-send)
-      ("D" "ダッシュボード"     zellij-send-dashboard)
+     ["agent-desk"
       ("k" "agent-desk"         agent-desk)]
      ]))
 
@@ -1208,39 +1206,12 @@
   :defer t
   :bind ("C-M-=" . year-convert-at-point))
 
-;; zellij-send のフックが emacsclient で知らせてくる
+;; emacsclient から使えるようにする
 (use-package server
   :ensure nil
   :config
   (unless (server-running-p)
     (server-start)))
-
-(use-package zellij-send
-  :ensure (zellij-send
-           :url "https://github.com/ichibeikatura/zellij-send.el")
-  :defer t
-  :commands (zellij-send)
-  ;; 起動中のエージェントを順に切り替える
-  :bind ("C-M-\\" . zellij-send-next-agent)
-  :custom
-  ;; スマホから操作できるようにする
-  (zellij-send-remote-control t)
-  (zellij-send-slash-cache-directory
-   (no-littering-expand-var-file-name "zellij-send/slash-commands/"))
-  ;; 会話全体を文字を縮めずに読む（80 行と重さは同じ）
-  (zellij-send-session-size '(320 . 500)))
-
-;; zellij-send と同じリポジトリにある
-(use-package zellij-send-dashboard
-  :ensure nil
-  :defer t
-  :commands (zellij-send-dashboard)
-  :custom
-  (zellij-send-dashboard-max-height 16)
-  (zellij-send-dashboard-tail-width 40)
-  ;; /usage 相当
-  (zellij-send-dashboard-show-usage t)
-  (zellij-send-dashboard-usage-timezone "Asia/Tokyo"))
 
 ;; 画面だけをここで入れる。サーバーは ~/.bin/desk から起動する
 (use-package agent-desk
@@ -1249,6 +1220,8 @@
            :files ("emacs/agent-desk.el"))
   :defer t
   :commands (agent-desk)
+  ;; どこからでも、次のエージェントへ
+  :bind ("C-M-\\" . agent-desk-next-agent)
   :custom
   (agent-desk-state-file
    (no-littering-expand-var-file-name "agent-desk/state.eld")))
