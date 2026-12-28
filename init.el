@@ -1241,6 +1241,14 @@
   (zellij-send-dashboard-show-usage t)
   (zellij-send-dashboard-usage-timezone "Asia/Tokyo"))
 
+;; 画面だけをここで入れる。サーバーは ~/.bin/desk から起動する
+(use-package agent-desk
+  :ensure (agent-desk
+           :url "https://github.com/ichibeikatura/agent-desk"
+           :files ("emacs/agent-desk.el"))
+  :defer t
+  :commands (agent-desk))
+
 (use-package post-hatena
   :ensure (post-hatena
            :url "https://github.com/ichibeikatura/post-hatena.el")
