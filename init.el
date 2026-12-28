@@ -1248,7 +1248,10 @@
            :url "https://github.com/ichibeikatura/agent-desk"
            :files ("emacs/agent-desk.el"))
   :defer t
-  :commands (agent-desk))
+  :commands (agent-desk)
+  :custom
+  (agent-desk-state-file
+   (no-littering-expand-var-file-name "agent-desk/state.eld")))
 
 (use-package post-hatena
   :ensure (post-hatena
