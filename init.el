@@ -154,6 +154,7 @@
 
 ;;; 表示・UI
 (blink-cursor-mode -1)
+(setq-default cursor-type 'bar)
 ;; hl-line を出さないバッファ。既定値に *Ilist* と dirvish を足す
 (setq global-hl-line-buffers
       '(not (or (lambda (b) (buffer-local-value 'cursor-face-highlight-mode b))
